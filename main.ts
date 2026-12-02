@@ -22,6 +22,12 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+for (const [path, kind] of [[join(here, 'game', 'index.html'), 'file'], [join(here, 'screenshots'), 'directory']] as const) {
+  if (!existsSync(path) || (kind === 'file' ? !lstatSync(path).isFile() : !lstatSync(path).isDirectory())) {
+    throw new Error(`Required ${kind} missing or invalid: ${path}`);
+  }
+}
+
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
@@ -43,6 +49,10 @@ try {
     join(out, 'dossier.json'),
     buildDossier(out, caps),
   );
+  const dossierBytes = lstatSync(join(out, 'dossier.json')).size;
+  const screenshotCount = readdirSync(join(out, 'screenshots'), { withFileTypes: true })
+    .filter((entry) => entry.isFile() && !entry.name.startsWith('.')).length;
+  console.log(`Built ${out}: dossier ${dossierBytes} bytes, ${screenshotCount} screenshots`);
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
